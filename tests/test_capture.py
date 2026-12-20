@@ -103,3 +103,17 @@ def test_processor_stores_dedups_and_retention(tmp_path):
     conn2 = connect(text_only.db_path)
     Processor(text_only, queue.Queue()).handle(conn2, job(), ocr_fn=lambda *_: "hello there")
     assert conn2.execute("SELECT frame_path FROM captures").fetchone()["frame_path"] is None
+
+
+def test_ocr_runs_in_own_session(monkeypatch):
+    from engram_rec import ocr
+
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(kw)
+        class P: returncode, stdout, stderr = 0, b"hi", b""
+        return P()
+
+    monkeypatch.setattr(ocr.subprocess, "run", fake_run)
+    assert ocr.ocr(b"x") == "hi" and seen["start_new_session"] is True
