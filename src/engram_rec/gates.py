@@ -35,9 +35,20 @@ def is_paused(cfg: Config) -> bool:
     return cfg.pause_file.exists()
 
 
+def _graphical_session() -> str | None:
+    """Session id when XDG_SESSION_ID isn't inherited (e.g. a systemd user service)."""
+    if not shutil.which("loginctl"):
+        return None
+    out = subprocess.run(
+        ["loginctl", "show-user", str(os.getuid()), "-p", "Display", "--value"],
+        capture_output=True, text=True, timeout=5,
+    ).stdout.strip()
+    return out or None
+
+
 def is_locked() -> bool:
     """Screen locked: logind LockedHint or a running swaylock."""
-    session = os.environ.get("XDG_SESSION_ID")
+    session = os.environ.get("XDG_SESSION_ID") or _graphical_session()
     if session and shutil.which("loginctl"):
         out = subprocess.run(
             ["loginctl", "show-session", session, "-p", "LockedHint", "--value"],
