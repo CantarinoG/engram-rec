@@ -53,3 +53,26 @@ def search(conn: sqlite3.Connection, query: str, *, source: str | None = None,
         sql += " AND c.ts <= ?"; args.append(until)
     sql += " ORDER BY rank LIMIT ?"; args.append(limit)
     return [dict(r) for r in conn.execute(sql, args)]
+
+
+def parse_time_range(value: str | None, now: float | None = None) -> tuple[float | None, float | None]:
+    """'2h' (the last 2 hours) or 'START/END' with ISO-8601 timestamps; either side may be empty."""
+    if not value:
+        return None, None
+    if "/" not in value:
+        return parse_since(value, now), None
+    from datetime import datetime
+
+    start, end = (p.strip() for p in value.split("/", 1))
+    to_ts = lambda s: datetime.fromisoformat(s).timestamp() if s else None  # noqa: E731
+    return to_ts(start), to_ts(end)
+
+
+def timeline(conn: sqlite3.Connection, start: float | None, end: float | None,
+             limit: int = 50) -> list[dict]:
+    """Captures in chronological order within [start, end]; the newest `limit` if truncated."""
+    rows = conn.execute(
+        "SELECT id, ts, source, app_id, title, text FROM captures"
+        " WHERE (?1 IS NULL OR ts >= ?1) AND (?2 IS NULL OR ts <= ?2)"
+        " ORDER BY ts DESC LIMIT ?3", (start, end, limit)).fetchall()
+    return [dict(r) for r in reversed(rows)]
