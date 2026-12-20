@@ -1,6 +1,7 @@
 """Minimal sway IPC client (i3 protocol over the unix socket, stdlib only)."""
 from __future__ import annotations
 
+import glob
 import json
 import os
 import socket
@@ -50,10 +51,31 @@ def read_message(sock: socket.socket) -> tuple[int, object]:
     return msg_type, json.loads(_read_exact(sock, length))
 
 
+def find_socket() -> str:
+    """SWAYSOCK if it still exists, else discover it. A service started at login
+    (or after a sway restart) has no valid SWAYSOCK in its environment."""
+    env = os.environ.get("SWAYSOCK")
+    if env and os.path.exists(env):
+        return env
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    found = sorted(glob.glob(f"{runtime}/sway-ipc.{os.getuid()}.*.sock"), key=os.path.getmtime)
+    if not found:
+        raise RuntimeError("no sway IPC socket found; is sway running?")
+    return found[-1]
+
+
+def ensure_wayland_display() -> None:
+    """grim needs WAYLAND_DISPLAY; a systemd user service doesn't inherit it."""
+    if os.environ.get("WAYLAND_DISPLAY"):
+        return
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    socks = sorted(p for p in glob.glob(f"{runtime}/wayland-*") if not p.endswith(".lock"))
+    if socks:
+        os.environ["WAYLAND_DISPLAY"] = os.path.basename(socks[0])
+
+
 def connect() -> socket.socket:
-    path = os.environ.get("SWAYSOCK")
-    if not path:
-        raise RuntimeError("SWAYSOCK is not set; is sway running?")
+    path = find_socket()
     sock = socket.socket(socket.AF_UNIX)
     sock.connect(path)
     return sock
