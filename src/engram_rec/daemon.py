@@ -124,5 +124,10 @@ def run(cfg: Config, stop: threading.Event) -> None:
                 log.exception("capture failed")
     finally:
         idle.stop()
+        try:  # shutdown drops queued frames; only the in-flight one finishes
+            while True:
+                jobs.get_nowait()
+        except queue.Empty:
+            pass
         jobs.put(None)
         worker.join()

@@ -18,6 +18,7 @@ def ocr(image: bytes, langs: str = "por+eng") -> str:
     proc = subprocess.run(
         ["tesseract", "stdin", "stdout", "-l", langs, "--psm", "3"],
         input=image, capture_output=True, timeout=120,
+        start_new_session=True,  # Ctrl+C on the daemon must not kill an in-flight OCR
     )
     if proc.returncode != 0:
         raise RuntimeError(f"tesseract failed: {proc.stderr.decode(errors='replace')[:200]}")
