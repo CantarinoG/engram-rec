@@ -11,9 +11,11 @@ from dataclasses import dataclass
 from . import gates, imaging, ocr, sway
 from .config import Config
 from .db import connect
+from .retention import prune_frames
 from .store import insert_capture
 
 log = logging.getLogger("engram-rec")
+PRUNE_EVERY = 3600  # seconds
 
 
 @dataclass
@@ -67,9 +69,29 @@ class Processor:
         return insert_capture(conn, ts=job.ts, app_id=job.window.app_id, title=job.window.title,
                               text=text, phash=job.phash, frame_path=frame)
 
+    def _prune(self, conn) -> None:
+        try:
+            if n := prune_frames(conn, self.cfg):
+                log.info("retention: removed %d expired frames", n)
+        except Exception:  # noqa: BLE001
+            log.exception("retention failed")
+
     def run(self) -> None:
         conn = connect(self.cfg.db_path)
-        while (job := self.jobs.get()) is not None:
+        self._prune(conn)
+        last_prune = time.monotonic()
+        while True:
+            try:
+                job = self.jobs.get(timeout=60)
+            except queue.Empty:
+                job = False  # idle tick
+            if time.monotonic() - last_prune >= PRUNE_EVERY:
+                self._prune(conn)
+                last_prune = time.monotonic()
+            if job is False:
+                continue
+            if job is None:
+                break
             try:
                 if (rid := self.handle(conn, job)) is not None:
                     log.info("stored #%d %s — %s", rid, job.window.app_id, job.window.title[:60])
@@ -79,6 +101,8 @@ class Processor:
 
 
 def run(cfg: Config, stop: threading.Event) -> None:
+    sway.ensure_wayland_display()
+    sway.find_socket()  # fail fast (systemd restarts us) if sway isn't up yet
     ocr.check_available(cfg.ocr_langs)
     connect(cfg.db_path).close()
     triggers: queue.Queue = queue.Queue()
