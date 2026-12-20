@@ -46,6 +46,26 @@ def cmd_mcp(args) -> int:
     return 0
 
 
+def cmd_prune(args) -> int:
+    from .retention import prune_frames
+
+    cfg = load_config()
+    if not cfg.db_path.exists():
+        print("no database yet", file=sys.stderr)
+        return 1
+    conn = connect(cfg.db_path)
+    print(f"removed {prune_frames(conn, cfg)} expired frames")
+    return 0
+
+
+def cmd_install_service(args) -> int:
+    from . import service
+
+    path = service.install()
+    print(f"wrote {path}\nenable it with:\n  systemctl --user daemon-reload\n  systemctl --user enable --now engram-rec")
+    return 0
+
+
 def cmd_pause(args) -> int:
     f = load_config().pause_file
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -104,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(func=cmd_run)
     sub.add_parser("mcp", help="run the read-only MCP server on stdio").set_defaults(func=cmd_mcp)
+    sub.add_parser("prune", help="delete frames past frame_retention now").set_defaults(func=cmd_prune)
+    sub.add_parser("install-service", help="write the systemd user unit").set_defaults(func=cmd_install_service)
     sub.add_parser("pause", help="stop capturing").set_defaults(func=cmd_pause)
     sub.add_parser("resume", help="resume capturing").set_defaults(func=cmd_resume)
     sub.add_parser("toggle", help="toggle pause (bind to a hotkey)").set_defaults(func=cmd_toggle)
