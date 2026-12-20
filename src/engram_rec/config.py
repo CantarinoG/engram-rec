@@ -29,10 +29,23 @@ class Config:
     idle_seconds: int = 60
     timer_seconds: int = 8
     whole_screen: bool = False
+    ocr_langs: str = "por+eng"
+    # Frames are downscaled to this width before being stored as WebP.
+    frame_max_width: int = 1280
+    # Skip a frame when its dhash is within this many bits of the previous one.
+    phash_distance: int = 2
+    # Skip a capture when word-set similarity to the previous one is >= this.
+    text_similarity: float = 0.95
+    # Minimum seconds between two captures (debounces title-change bursts).
+    min_interval: float = 1.0
     # Patterns for app id, title and URL. Ships empty; user-edited.
     exclude_app_ids: list[str] = field(default_factory=list)
     exclude_titles: list[str] = field(default_factory=list)
     exclude_urls: list[str] = field(default_factory=list)
+
+    @property
+    def pause_file(self) -> Path:
+        return self.data_dir / "paused"
 
     @property
     def db_path(self) -> Path:
