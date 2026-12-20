@@ -39,6 +39,13 @@ def cmd_run(args) -> int:
     return 0
 
 
+def cmd_mcp(args) -> int:
+    from .mcp_server import serve
+
+    serve()
+    return 0
+
+
 def cmd_pause(args) -> int:
     f = load_config().pause_file
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -96,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("run", help="run the capture daemon in the foreground")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(func=cmd_run)
+    sub.add_parser("mcp", help="run the read-only MCP server on stdio").set_defaults(func=cmd_mcp)
     sub.add_parser("pause", help="stop capturing").set_defaults(func=cmd_pause)
     sub.add_parser("resume", help="resume capturing").set_defaults(func=cmd_resume)
     sub.add_parser("toggle", help="toggle pause (bind to a hotkey)").set_defaults(func=cmd_toggle)
