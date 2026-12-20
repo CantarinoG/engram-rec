@@ -1,6 +1,7 @@
 """OCR via the tesseract CLI."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 
@@ -18,6 +19,7 @@ def ocr(image: bytes, langs: str = "por+eng") -> str:
     proc = subprocess.run(
         ["tesseract", "stdin", "stdout", "-l", langs, "--psm", "3"],
         input=image, capture_output=True, timeout=120,
+        env={**os.environ, "OMP_THREAD_LIMIT": "1"},  # one core, not a burst across all
         start_new_session=True,  # Ctrl+C on the daemon must not kill an in-flight OCR
     )
     if proc.returncode != 0:

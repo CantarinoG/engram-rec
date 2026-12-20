@@ -117,3 +117,4 @@ def test_ocr_runs_in_own_session(monkeypatch):
 
     monkeypatch.setattr(ocr.subprocess, "run", fake_run)
     assert ocr.ocr(b"x") == "hi" and seen["start_new_session"] is True
+    assert seen["env"]["OMP_THREAD_LIMIT"] == "1"

@@ -73,4 +73,5 @@ def test_unit_file(tmp_path, monkeypatch):
     path = service.install(tmp_path / "u" / "engram-rec.service")
     text = path.read_text()
     assert f"ExecStart=/usr/bin/uv --directory {service.PROJECT_ROOT} run --no-sync engram-rec run" in text
+    assert "CPUSchedulingPolicy=idle" in text
     assert "WantedBy=default.target" in text and "Restart=always" in text

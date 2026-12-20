@@ -23,8 +23,9 @@ After=default.target
 ExecStart={command(uv, project, "run")}
 Restart=always
 RestartSec=5
-# One OCR at a time; keep capture from competing with foreground work.
-Nice=10
+# Only use CPU the foreground (e.g. a game) isn't using; children inherit this.
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
 
 [Install]
 WantedBy=default.target
